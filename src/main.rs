@@ -235,6 +235,20 @@ fn update_status_json(
             if let Ok(json) = serde_json::to_string_pretty(&state) {
                 let _ = fs::write(&path, json);
             }
+
+            // Push periódico para atualizar o GitHub Pages a cada 5 tentativas ou em caso de sucesso
+            if attempt % 5 == 0 || created.is_some() {
+                let _ = std::process::Command::new("git")
+                    .args(["add", "docs/sniper-status.json"])
+                    .status();
+                let commit_msg = format!("telemetry: attempt #{} - {}", attempt, last_time);
+                let _ = std::process::Command::new("git")
+                    .args(["commit", "-m", &commit_msg])
+                    .status();
+                let _ = std::process::Command::new("git")
+                    .args(["push", "origin", "main"])
+                    .status();
+            }
         }
     }
 }
@@ -306,7 +320,19 @@ async fn main() {
         tenancy_id: "ocid1.tenancy.oc1..aaaaaaaagqnk2dmiakcslalb62zdjaqktp74g5ktvyqamrizu2cimxoeij5q".to_string(),
         user_id: "ocid1.user.oc1..aaaaaaaavw35prmrdzh3r4tyomphzni7jb3ornnfninipwwgzkgdsgzqfpja".to_string(),
         fingerprint: "32:10:91:56:8a:0d:23:08:bb:69:41:78:dd:74:24:64".to_string(),
-        key_path: "C:\\Users\\kbell\\.oci\\saopaulo_key.pem".to_string(),
+        key_path: std::env::var("OCI_KEY_PATH").unwrap_or_else(|_| {
+            let candidates = [
+                "C:\\Users\\kbell\\.oci\\saopaulo_key.pem",
+                "/home/ubuntu/.oci/saopaulo_key.pem",
+                "saopaulo_key.pem",
+            ];
+            for path in candidates {
+                if std::path::Path::new(path).exists() {
+                    return path.to_string();
+                }
+            }
+            candidates[0].to_string()
+        }),
         shape: "VM.Standard.A1.Flex".to_string(),
         ocpus: 2.0,
         ram_gb: 12.0,
