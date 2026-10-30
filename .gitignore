@@ -1,0 +1,10 @@
+/target/
+*.exe
+*.log
+*.pem
+*.key
+*.tok
+*.env
+tokens*
+.secrets.json
+accounts.json

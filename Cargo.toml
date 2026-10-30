@@ -1,0 +1,25 @@
+[package]
+name = "oracle-arm-sniper"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance OCI Always Free ARM Instance Sniper & Telemetry Orchestrator (100% Rust Zero-GC)"
+authors = ["kbelludoo"]
+license = "MIT"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+base64 = "0.22"
+sha2 = "0.10"
+rsa = { version = "0.9", features = ["pem"] }
+rand = "0.8"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
