@@ -35,6 +35,7 @@ pub struct RegionConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RegionStatus {
     pub region: String,
     pub flag: String,
@@ -54,6 +55,7 @@ pub struct RegionStatus {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct InstanceInfo {
     pub id: String,
     pub public_ip: String,
@@ -62,6 +64,7 @@ pub struct InstanceInfo {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LogEntry {
     pub time: String,
     pub region: String,
@@ -70,6 +73,7 @@ pub struct LogEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DashboardState {
     pub updated_at: String,
     pub status: String,
