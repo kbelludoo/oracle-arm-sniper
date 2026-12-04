@@ -1,163 +1,139 @@
-# 🛡️ Oracle Cloud ARM Sniper Suite (Rust & Python Engine)
+# 🛡️ Oracle Cloud ARM Sniper (100% Pure Rust Engine)
 
-Suite de alta precisão e monitoramento contínuo para provisionamento automático de instâncias **Always Free ARM Ampere A1** (`VM.Standard.A1.Flex`) na Oracle Cloud Infrastructure (OCI).
+Sniper autônomo e de alta performance escrito **100% em Rust (Zero-GC, ~2 MB RAM)** para provisionamento automático de instâncias **Always Free ARM Ampere A1** (`VM.Standard.A1.Flex`) na Oracle Cloud Infrastructure (OCI).
 
 Configurado para capturar instâncias de potência máxima:
 - **2 OCPUs** (Ampere Altra aarch64)
 - **12 GB de Memória RAM**
-- **100 GB de Volume de Inicialização SSD NVMe**
+- **200 GB de Volume de Inicialização SSD NVMe**
 - **IP Público Dedicado**
-- **Ubuntu 24.04 LTS (Noble Numbat)**
+- **Ubuntu Minimal ARM**
 
 ---
 
 ## 🎯 Por que esta aplicação existe?
 
-A Oracle disponibiliza gratuitamente até 4 OCPUs e 24 GB de RAM no programa *Always Free*. No entanto, os servidores físicos ARM nos datacenters (como Ashburn e São Paulo) frequentemente ficam com 100% de ocupação (`Out of host capacity`).
+A Oracle disponibiliza gratuitamente até 4 OCPUs e 24 GB de RAM no programa *Always Free*. No entanto, a capacidade física de servidores ARM nos datacenters (como São Paulo e Ashburn) frequentemente atinge 100% de ocupação (`Out of host capacity`).
 
-Esta aplicação opera como um **sniper inteligente** que:
-1. Monitora o datacenter continuamente.
-2. Utiliza **Jitter Dinâmico (90s a 140s)** com intervalos randômicos para evitar detecção de bots e bloqueio por *TooManyRequests* (HTTP 429).
-3. Alterna a ordem de checagem dos domínios de disponibilidade (ADs) de forma aleatória.
-4. No momento exato em que outro usuário desliga ou exclui uma máquina, a aplicação dispara a requisição e garante a criação da sua VPS.
-5. Exporta telemetria em tempo real para um **Dashboard Web no GitHub Pages**.
+Esta aplicação opera como um **sniper contínuo e inteligente** que:
+1. **Zero Dependências Externas**: Não requer interpretador Python, nem o SDK lento e pesado da Oracle. Assina as requisições HTTP REST diretamente em Rust com RSA-SHA256 (RFC 3447 / OCI Header Signature v1).
+2. **Jitter Dinâmico Antidetecção**: Intervalos randômicos entre 65s e 110s para respeitar as diretrizes da API e evitar bloqueios por *TooManyRequests* (HTTP 429).
+3. **Consumo Quase Nulo**: Ocupa menos de 2 MB de RAM, ideal para rodar 24/7 em qualquer máquina ou VPS de background.
+4. **Telemetria em Tempo Real**: Atualiza automaticamente o estado das tentativas no arquivo de status consumido pelo **Dashboard Web no GitHub Pages**.
 
 ---
 
 ## 📂 Estrutura do Projeto
 
 ```text
-bot-template-rust/
-├── oracle-sniper/
-│   ├── Cargo.toml                  # Manifesto independente para Rust
-│   ├── README.md                   # Este guia passo a passo completo
-│   └── src/
-│       └── main.rs                 # Orquestrador nativo em Rust & Telemetria
-├── scripts/
-│   ├── sniper_arm.py               # Motor Sniper OCI para Ashburn (US East)
-│   └── sniper_arm_saopaulo.py      # Motor Sniper OCI para São Paulo (BR East)
+oracle-arm-sniper/
+├── Cargo.toml                  # Manifesto e dependências Rust
+├── README.md                   # Documentação oficial
+├── src/
+│   └── main.rs                 # Motor Rust: OciSigner nativo, loop sniper & telemetria
 └── docs/
-    ├── sniper.html                 # Dashboard Web responsivo para acompanhar
-    └── sniper-status.json          # Telemetria ao vivo consumida pela página
+    ├── index.html              # Dashboard Web responsivo
+    └── sniper-status.json      # Telemetria ao vivo consumida pela página
 ```
 
 ---
 
-## 🚀 Passo a Passo: Configuração e Execução
+## 🚀 Como Configurar e Executar
 
 ### 1. Pré-requisitos
-- **Rust & Cargo** instalados (edição 2021/2024).
-- **Python 3.10+** com o pacote oficial da Oracle:
-  ```bash
-  pip install oci
-  ```
+- **Rust & Cargo** instalados ([rustup.rs](https://rustup.rs/)).
+- Chave de API da Oracle Cloud gerada no console da OCI (arquivo `.pem`).
 
-### 2. Configuração das Credenciais OCI (`~/.oci/config`)
-No Windows, o arquivo fica em `C:\Users\<SEU_USUARIO>\.oci\config`. No Linux/macOS, fica em `~/.oci/config`.
+### 2. Configuração das Credenciais e Parâmetros
+Abra o arquivo [`src/main.rs`](src/main.rs) e verifique os parâmetros da sua conta na estrutura `RegionConfig`:
 
-Exemplo com duas contas (EUA e Brasil):
-
-```ini
-[DEFAULT]
-user=ocid1.user.oc1..aaaaaaaavw...
-fingerprint=5a:29:59:9b:85:e2...
-tenancy=ocid1.tenancy.oc1..aaaaaaaamwhan...
-region=us-ashburn-1
-key_file=C:\Users\kbell\.oci\ashburn_key.pem
-
-[SAOPAULO]
-user=ocid1.user.oc1..aaaaaaaavw35...
-fingerprint=32:10:91:56:8a:0d...
-tenancy=ocid1.tenancy.oc1..aaaaaaaagqnk...
-region=sa-saopaulo-1
-key_file=C:\Users\kbell\.oci\saopaulo_key.pem
-```
+- `tenancy_id`: OCID da sua Tenancy (Compartment raiz).
+- `user_id`: OCID do seu Usuário na OCI.
+- `fingerprint`: Fingerprint da chave API cadastrada.
+- `key_path`: Caminho absoluto para a chave privada `.pem` (ex: `C:\Users\kbell\.oci\saopaulo_key.pem` no Windows ou `/home/ubuntu/.oci/saopaulo_key.pem` no Linux).
+- `subnet_id`: OCID da Subnet pública da sua VCN.
+- `image_id`: OCID da imagem do Ubuntu ARM na sua região.
+- `ssh_key`: Sua chave pública SSH (`id_rsa.pub` ou similar).
 
 > [!IMPORTANT]
 > A chave privada `.pem` deve ter permissões restritas. No Linux: `chmod 600 ~/.oci/*.pem`.
 
 ---
 
-### 3. Como Rodar com o Motor Rust
+### 3. Executando em Desenvolvimento
 
-Você pode compilar e executar o orquestrador diretamente com o Cargo:
+Para rodar diretamente via Cargo:
 
-#### A. Ver o status atual e tentativas
 ```bash
-cargo run --bin oracle-sniper status
-```
-
-#### B. Forçar atualização e sincronização da telemetria
-```bash
-cargo run --bin oracle-sniper update
-```
-
-#### C. Rodar o orquestrador em modo contínuo (Daemon)
-```bash
-cargo run --bin oracle-sniper daemon
+cargo run
 ```
 
 ---
 
-### 4. Executando os Motores Snipers Diretamente
+### 4. Compilando para Produção (Alta Performance)
 
-#### Para a Conta de Ashburn (US):
+Para gerar o binário otimizado, sem símbolos de depuração e com tamanho reduzido:
+
 ```bash
-python -u scripts/sniper_arm.py
+cargo build --release
 ```
 
-#### Para a Conta de São Paulo (BR):
-```bash
-python -u scripts/sniper_arm_saopaulo.py
-```
+O executável binário final estará em:
+- **Windows**: `target/release/oracle-arm-sniper.exe`
+- **Linux**: `target/release/oracle-arm-sniper`
 
 ---
 
-### 5. Como Rodar 24/7 na sua VPS Linux (Systemd)
+### 5. Como Rodar 24/7 em VPS Linux (Systemd)
 
-Para deixar o sniper rodando 24 horas por dia sem precisar deixar o computador ligado:
+Para manter o sniper operando 24 horas por dia sem interrupções em uma VPS:
 
-1. Crie o arquivo de serviço:
+1. Compile o binário no Linux (`cargo build --release`).
+2. Crie a unidade de serviço:
    ```bash
    sudo nano /etc/systemd/system/oracle-sniper.service
    ```
 
-2. Cole a configuração:
+3. Adicione o conteúdo abaixo (ajuste os caminhos se necessário):
    ```ini
    [Unit]
-   Description=Oracle ARM Sniper Service
+   Description=Oracle ARM Sniper (100% Rust)
    After=network.target
 
    [Service]
    Type=simple
    User=ubuntu
-   WorkingDirectory=/home/ubuntu/bot-template-rust
-   ExecStart=/usr/bin/python3 -u scripts/sniper_arm_saopaulo.py
+   WorkingDirectory=/home/ubuntu/oracle-arm-sniper
+   ExecStart=/home/ubuntu/oracle-arm-sniper/target/release/oracle-arm-sniper
    Restart=always
-   RestartSec=30
+   RestartSec=15
 
    [Install]
    WantedBy=multi-user.target
    ```
 
-3. Ative e inicie o serviço:
+4. Ative e inicie o serviço:
    ```bash
    sudo systemctl daemon-reload
    sudo systemctl enable --now oracle-sniper
    sudo systemctl status oracle-sniper
    ```
 
+5. Para acompanhar os logs em tempo real:
+   ```bash
+   journalctl -u oracle-sniper -f
+   ```
+
 ---
 
 ## 🌐 Acompanhamento via Web (GitHub Pages)
 
-Acompanhe o status e as tentativas em tempo real direto pelo navegador no painel interativo:
+O sniper salva o status das tentativas em `docs/sniper-status.json`. Você pode acompanhar o painel interativo diretamente pelo GitHub Pages:
 
-👉 **[https://kbelludoo.github.io/bot-template-rust/sniper.html](https://kbelludoo.github.io/bot-template-rust/sniper.html)**
+👉 **[https://kbelludoo.github.io/oracle-arm-sniper/](https://kbelludoo.github.io/oracle-arm-sniper/)**
 
-O painel recarrega a telemetria automaticamente, exibindo:
-- Status de cada região (Aguardando vaga / Ativa).
-- Contador total de tentativas.
-- Timestamp da última verificação.
-- Log de eventos e resposta da API da Oracle.
-- IP público alocado assim que a máquina for criada.
+O painel recarrega automaticamente a cada 10 segundos, exibindo:
+- Status da região e contador de tentativas.
+- Timestamp da última verificação e tempo decorrido.
+- Respostas da API da Oracle (capacidade esgotada / 429 rate limit / sucesso).
+- Dados da instância criada (IP público alocado).
